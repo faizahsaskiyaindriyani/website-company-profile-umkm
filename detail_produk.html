@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Detail Produk - Zayyan Art Jewelry</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <div class="detail-container">
+        <div class="detail-image">
+            <img id="productImage" src="" alt="Produk">
+        </div>
+
+        <div class="detail-info">
+            <h2 id="productName"></h2>
+            <p id="productPrice" class="price"></p>
+            <p id="productDesc"></p>
+
+            <a id="waOrder" class="order-btn" target="_blank">
+                Pesan via WhatsApp
+            </a>
+        </div>
+    </div>
+
+    <script>
+        // Data produk
+        const products = {
+            1: {
+                name: "Gelang Manik Elegan",
+                price: "Rp 25.000",
+                desc: "Gelang manik elegan handmade cocok untuk remaja dan wanita.",
+                image: "img/gelang1.jpg"
+            },
+            2: {
+                name: "Kalung Kristal Premium",
+                price: "Rp 45.000",
+                desc: "Kalung kristal premium dengan tampilan mewah.",
+                image: "img/kalung1.jpg"
+            }
+        };
+
+        // Ambil ID dari URL
+        const urlParams = new URLSearchParams(window.location.search);
+        const id = urlParams.get("id");
+
+        // Tampilkan produk sesuai ID
+        if (products[id]) {
+            const p = products[id];
+
+            document.getElementById("productName").textContent = p.name;
+            document.getElementById("productPrice").textContent = p.price;
+            document.getElementById("productDesc").textContent = p.desc;
+            document.getElementById("productImage").src = p.image;
+
+            document.getElementById("waOrder").href =
+                `https://wa.me/6281234567890?text=Halo%20saya%20ingin%20order%20${encodeURIComponent(p.name)}`;
+        }
+    </script>
+
+</body>
+</html>

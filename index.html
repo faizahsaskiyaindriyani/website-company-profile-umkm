@@ -1,0 +1,534 @@
+<?php
+include 'koneksi.php';
+include "visitor_track.php";
+
+$search     = $_GET['search'] ?? '';
+
+// QUERY PRODUK
+$where = [];
+
+if ($search) {
+    $searchEscaped = mysqli_real_escape_string($conn, $search);
+    $where[] = "(p.nama_produk LIKE '%$searchEscaped%' 
+                 OR p.deskripsi LIKE '%$searchEscaped%')";
+}
+
+// Ambil semua kategori dari database
+$kategoriQuery = mysqli_query($conn, "SELECT * FROM kategori ORDER BY nama_kategori ASC");
+$testimoniQuery = mysqli_query($conn, "SELECT * FROM testimoni ORDER BY created_at DESC LIMIT 5");
+
+// Ambil 3 cerita terbaru untuk homepage
+$ceritaQuery = mysqli_query($conn, "SELECT * FROM cerita ORDER BY created_at DESC LIMIT 3");
+
+// Ambil foto kegiatan
+$galeriQuery = mysqli_query($conn, "SELECT * FROM galeri ORDER BY created_at DESC LIMIT 4");
+
+// --- INFO USAHA ---
+$usahaQuery = mysqli_query($conn, "SELECT 
+        nama_usaha,
+        deskripsi_usaha,
+        tentang_kami,
+        visi_misi,
+        keunggulan,
+        alamat,
+        nomor_wa,
+        email,
+        instagram,
+        maps_iframe,
+        logo
+    FROM info_usaha 
+    LIMIT 1");
+$usaha = mysqli_fetch_assoc($usahaQuery);
+
+// nomor WA
+$noWA = $usaha['nomor_wa'] ?? '';
+
+// pesan default
+$waText = urlencode("Halo, Zayyan Art Jewelry\n\nNama:\nPesan:");
+
+// Ambil info usaha
+// --- INFO USAHA ---
+$usahaQuery = mysqli_query($conn, "SELECT 
+        nama_usaha,
+        deskripsi_usaha,
+        tentang_kami,
+        visi_misi,
+        keunggulan,
+        alamat,
+        nomor_wa,
+        email,
+        instagram,
+        maps_iframe,
+        logo
+    FROM info_usaha 
+    LIMIT 1");
+$usaha = mysqli_fetch_assoc($usahaQuery);
+
+// Nomor WA & IG dari DB
+$noWA = $usaha['nomor_wa'] ?? '';
+$instagram = $usaha['instagram'] ?? '';
+
+// Jika tombol WA/IG diklik (opsional via GET untuk log)
+if(isset($_GET['platform'])){
+    $platform = $_GET['platform'];
+
+    // Catat klik ke database
+    mysqli_query($conn, "
+        INSERT INTO contact_click (platform, created_at) 
+        VALUES ('$platform', NOW())
+    ");
+
+    // Redirect
+    if($platform == "whatsapp"){
+        $pesan = urlencode("Halo, Zayyan Art Jewelry\n\nNama:\nPesan:");
+        header("Location: https://wa.me/$noWA?text=$pesan");
+    } else if($platform == "instagram"){
+        header("Location: $instagram");
+    }
+    exit;
+}
+
+// ================= VISITOR DATA =================
+
+// PER HARI
+$dailyDates = [];
+$dailyCounts = [];
+
+$qDaily = mysqli_query($conn, "
+    SELECT DATE(created_at) AS label, COUNT(*) total
+    FROM visitor_logs
+    GROUP BY DATE(created_at)
+    ORDER BY label
+");
+
+while ($r = mysqli_fetch_assoc($qDaily)) {
+    $dailyDates[] = $r['label'];
+    $dailyCounts[] = (int)$r['total'];
+}
+
+// PER BULAN
+$monthlyDates = [];
+$monthlyCounts = [];
+
+$qMonthly = mysqli_query($conn, "
+    SELECT DATE_FORMAT(created_at, '%Y-%m') AS label, COUNT(*) total
+    FROM visitor_logs
+    GROUP BY DATE_FORMAT(created_at, '%Y-%m')
+    ORDER BY label
+");
+
+while ($r = mysqli_fetch_assoc($qMonthly)) {
+    $monthlyDates[] = $r['label'];
+    $monthlyCounts[] = (int)$r['total'];
+}
+
+// PER TAHUN
+$yearlyDates = [];
+$yearlyCounts = [];
+
+$qYearly = mysqli_query($conn, "
+    SELECT YEAR(created_at) AS label, COUNT(*) total
+    FROM visitor_logs
+    GROUP BY YEAR(created_at)
+    ORDER BY label
+");
+
+while ($r = mysqli_fetch_assoc($qYearly)) {
+    $yearlyDates[] = (string)$r['label'];
+    $yearlyCounts[] = (int)$r['total'];
+}
+
+?>
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?= $usaha['nama_usaha']; ?> - Home</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <header>
+        <div class="logo">
+            <img src="uploads/logo/<?= $usaha['logo']; ?>" alt="Logo">
+            <h1><?= $usaha['nama_usaha']; ?></h1>
+        </div>
+        <nav>
+            <ul>
+                <li><a href="index.php">HOME</a></li>
+                <li><a href="produk.php">PRODUK</a></li>
+                <li><a href="cerita.php">CERITA</a></li>
+                <li><a href="tentang.php">TENTANG</a></li>
+                <li><a href="kontak.php">KONTAK</a></li>
+            </ul>
+        </nav>
+        
+        <!-- SEARCH -->
+        <div class="search-container">
+            <form method="GET" action="search.php" class="search-form">
+                <input type="text" name="search" id="search-box" placeholder="Cari...">
+                <button type="submit" class="search-btn">
+                    <i class="fa fa-search"></i>
+                </button>
+            </form>
+        </div>
+
+    </header>
+
+
+    <!-- HERO SECTION -->
+    <section id="home" class="hero">
+        <div class="hero-text">
+            <h2><?= $usaha['nama_usaha']; ?></h2>
+            <p class="tentangkami-desc"><?= $usaha['deskripsi_usaha']; ?></p>
+            <a href="produk.php" class="btn">Lihat Produk</a>
+        </div>
+    </section>
+
+    <!-- TENTANG USAHA -->
+    <section class="about-section">
+        <h2 class="judul-tentang">ZAYYAN ART <span>JEWELRY</span></h2>
+        <p class="about-subtitle">
+            Temukan Keindahan Aksesoris Unik Di Sini
+        </p>
+
+        <!-- FOTO-FOTO KEGIATAN -->
+        <div class="about-gallery">
+            <?php while($g = mysqli_fetch_assoc($galeriQuery)) { ?>
+                <div class="gallery-item">
+                    <img src="uploads/galeri/<?php echo $g['gambar']; ?>" >
+                </div>
+            <?php } ?>
+        </div>
+    </section>
+
+    <!-- KATEGORI PRODUK -->
+    <section id="kategori" class="kategori-section">
+        <h2 class="judul-kategori">KATEGORI <span>PRODUK</span></h2>
+        
+        <!-- Swiper -->
+        <div class="swiper kategoriSwiper">
+            <div class="swiper-wrapper">
+                <?php while($kat = mysqli_fetch_assoc($kategoriQuery)) { 
+                    // Buat URL untuk filter atau detail kategori
+                    $kategoriName = $kat['nama_kategori'];
+                    $kategoriId = $kat['id_kategori'];
+                    // Ambil gambar kategori jika ada
+                    $kategoriGambar = !empty($kat['gambar']) ? "uploads/kategori/".$kat['gambar'] : "images/default-category.jpg";
+                ?>
+                <div class="swiper-slide">
+                    <a class="product-card" href="produk.php?kategori=<?php echo $kategoriId; ?>">
+                        <img src="<?php echo $kategoriGambar; ?>" alt="<?php echo $kategoriName; ?>">
+                        <div class="product-info">
+                            <p class="product-title"><?php echo $kategoriName; ?></p>
+                        </div>
+                    </a>
+
+                </div>
+                <?php } ?>
+            </div>
+            
+            <!-- Tombol navigasi kategori -->
+            <div class="slider-prev"></div>
+            <div class="slider-next"></div>
+            
+            <!-- Pagination -->
+            <div class="swiper-pagination"></div>
+        </div>
+    </section>
+
+    <!-- CERITA -->
+    <section class="cerita-section">
+        <h2 class="judul-cerita">CER<span>ITA</span></h2>
+
+        <div class="cerita-list-horizontal">
+            <?php while ($c = mysqli_fetch_assoc($ceritaQuery)) { ?>
+                 <a href="detail_cerita.php?id=<?php echo $c['id_cerita']; ?>" class="cerita-card-horizontal">
+
+                    <!-- TEXT -->
+                    <div class="cerita-text">
+                        <h3><?php echo $c['judul']; ?></h3>
+
+                        <div class="cerita-meta">
+                            <?php echo date('d F Y', strtotime($c['created_at'])); ?>
+                        </div>
+
+                        <p>
+                            <?php echo substr(strip_tags($c['deskripsi_cerita']), 0, 150); ?>...
+                        </p>
+                    </div>
+
+                    <!-- IMAGE -->
+                    <div class="cerita-img">
+                        <?php if ($c['gambar']) { ?>
+                            <img src="uploads/cerita/<?php echo $c['gambar']; ?>">
+                        <?php } else { ?>
+                            <img src="images/default-cerita.jpg">
+                        <?php } ?>
+                    </div>
+
+                </a>
+            <?php } ?>
+        </div>
+    </section>
+
+    <!-- TESTIMONI -->
+    <section id="testimoni" class="testimoni">
+        <h2 class="judul-testimoni"> ULASAN <span>PELANGGAN</span></h2>
+        <p class="about-subtitle">
+            98% Pelanggan Puas Dengan Hasil Karya Zayyan Art Jewelry
+        </p>
+        
+        <!-- Swiper -->
+        <div class="swiper testiSwiper">
+            <div class="swiper-wrapper">
+                <?php while($t = mysqli_fetch_assoc($testimoniQuery)) { ?>
+                    <div class="swiper-slide testi-card">
+                        <?php if($t['gambar']) { ?>
+                            <img src="uploads/ulasan/<?php echo $t['gambar']; ?>" class="testi-img">
+                            <?php } else { ?>
+                                <img src="images/default-user.png" class="testi-img">
+                            <?php } ?>
+                    </div>
+                        <?php } ?>
+            </div>
+                
+                <!-- BUTTON -->
+                <div class="testi-prev"><i class="fa-solid fa-chevron-left"></i></div>
+                <div class="testi-next"><i class="fa-solid fa-chevron-right"></i></div>
+                <!-- PAGINATION -->
+                <div class="swiper-pagination"></div>
+        </div>
+    </section>
+
+    <!-- VISITOR STATISTIK -->
+    <section class="visitor-section">
+        <h2 class="judul-visitor">STATISTIK <span>PENGUNJUNG</span></h2>
+        <p class="about-subtitle">Track Record Pengunjung Website</p>
+
+        <div class="visitor-filter">
+            <select id="visitorRange">
+                <option value="daily">Per Hari</option>
+                <option value="monthly">Per Bulan</option>
+                <option value="yearly">Per Tahun</option>
+            </select>
+        </div>
+
+        <div class="visitor-chart-box">
+            <canvas id="visitorChart" style="width:100%; height:400px;"></canvas>
+        </div>
+        
+    </section>
+
+
+    <!-- KONTAK -->
+    <section id="kontak" class="kontak">
+        <h2 class="judul-kontak"> KONTAK <span>ZAYYAN ART JEWELRY</span></h2>
+            
+            <div class="kontak-card">
+                <h1>Hubungi Kami</h1>
+                <p>Hubungi kami melalui Kontak Yang Tertera Dibawah Ini:</p>
+
+                <div class="contact-buttons">
+                    <!-- WhatsApp -->
+                    <a href="?platform=whatsapp" class="contact-btn">
+                        <img src="images/wa_logo.webp" alt="WhatsApp" style="width:60px;">
+                        <p>WhatsApp</p>
+                    </a>
+
+                    <!-- Instagram -->
+                    <a href="?platform=instagram" class="contact-btn" target="_blank">
+                        <img src="images/ig_logo.png" alt="Instagram" style="width:60px;">
+                        <p>Instagram</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="footer-container">
+            
+            <!-- Kolom 1 -->
+            <div class="footer-col">
+                <h2 class="footer-logo"><?= $usaha['nama_usaha']; ?></h2>
+                <p class="footer-desc"><?= $usaha['deskripsi_usaha']; ?></p>
+            </div>
+            
+            <!-- Kolom 2 -->
+            <div class="footer-col">
+                <h3 class="footer-title">About Us</h3>
+                <ul>
+                    <li><a href="tentang.php"></i> Profil Usaha</a></li>
+                    <li><a href="produk.php"></i> Katalog Produk</a></li>
+                    <li><a href="galeri.php"></i> Galeri</a></li>
+                    <li><a href="kontak.php"></i> Kontak</a></li>
+                </ul>
+            </div>
+            
+            <!-- Kolom 3 -->
+            <div class="footer-col">
+                <h3 class="footer-title">Contact Us</h3>
+                <?= $usaha['maps_iframe']; ?>
+                <ul class="contact-list">
+                    <li><i class="fa-solid fa-location-dot"></i> <?= $usaha['alamat']; ?></li>
+                    <li><i class="fa-solid fa-envelope"></i> <?= $usaha['email']; ?></li>
+                    <li><i class="fa-brands fa-whatsapp"></i> <?= $usaha['nomor_wa']; ?></li>
+                </ul>
+            </div>
+
+        </div>
+        
+        <div class="footer-bottom">
+            Copyright © <?= date('Y'); ?> <?= $usaha['nama_usaha']; ?>
+        </div>
+        
+        <!-- Tombol Scroll to Top -->
+        <button id="scrollTopBtn"><i class="fa-solid fa-arrow-up"></i></button>
+        
+        <!-- Tombol WhatsApp Mengambang -->
+        <a href="https://wa.me/<?php echo $noWA; ?>?text=<?php echo $waText; ?>"
+        class="wa-float"
+        target="_blank">
+            <i class="fa-brands fa-whatsapp"></i>
+        </a>
+    </footer>
+    
+    <!-- ===================== SCRIPTS ===================== -->
+    <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+    
+    <!-- SEARCH -->
+    <script>
+        document.getElementById("search-icon").addEventListener("click", function () {
+            const searchBox = document.getElementById("search-box");
+            searchBox.classList.toggle("active");
+            searchBox.focus();
+            });
+        document.querySelector('.search-form').addEventListener('submit', function () {
+            document.getElementById('search-box').value = '';
+        });
+    </script>
+
+    <script>
+        /* ===== SLIDER KATEGORI ===== */
+        var kategoriSwiper = new Swiper(".kategoriSwiper", {
+            slidesPerView: 4,
+            spaceBetween: 20,
+            loop: true,
+            navigation: {
+                nextEl: ".slider-next",
+                prevEl: ".slider-prev",
+            },
+            pagination: {
+                el: ".kategoriSwiper .swiper-pagination",
+                clickable: true,
+            },
+            breakpoints: {
+                320: { slidesPerView: 1 },
+                640: { slidesPerView: 2 },
+                768: { slidesPerView: 3 },
+                1024: { slidesPerView: 4 }
+            }
+        });
+        
+        /* ===== SLIDER TESTIMONI ===== */
+        var testiSwiper = new Swiper(".testiSwiper", {
+            slidesPerView: 1,
+            spaceBetween: 20,
+            loop: true,
+            navigation: {
+                nextEl: ".testi-next",
+                prevEl: ".testi-prev",
+            },
+            pagination: {
+                el: ".testiSwiper .swiper-pagination",
+                clickable: true,
+            },
+            });
+    </script>
+
+    <!-- SCROLL -->
+    <script>
+        const scrollBtn = document.getElementById("scrollTopBtn");
+        
+        window.addEventListener("scroll", function () {
+            if (window.scrollY > 300) {
+                scrollBtn.style.display = "block";
+            } else {
+                scrollBtn.style.display = "none";
+            }
+        });
+
+        scrollBtn.addEventListener("click", function () {
+            window.scrollTo({
+                top: 0,
+                behavior: "smooth"
+            });
+        });
+    </script>
+
+<!-- VISITOR LOGS -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+        <script>
+        document.addEventListener("DOMContentLoaded", function () {
+
+            const ctx = document.getElementById("visitorChart").getContext("2d");
+
+            let current = "daily";
+
+            const chart = new Chart(ctx, {
+                type: "line",
+                data: {
+                    labels: visitorData[current].labels,
+                    datasets: [{
+                        label: "Jumlah Pengunjung",
+                        data: visitorData[current].data,
+                        borderWidth: 2,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true }
+                    }
+                }
+            });
+
+            document.getElementById("visitorRange").addEventListener("change", function () {
+                current = this.value;
+                chart.data.labels = visitorData[current].labels;
+                chart.data.datasets[0].data = visitorData[current].data;
+                chart.update();
+            });
+
+        });
+        </script>
+
+        <script>
+        const visitorData = {
+            daily: {
+                labels: <?= json_encode($dailyDates) ?>,
+                data: <?= json_encode($dailyCounts) ?>
+            },
+            monthly: {
+                labels: <?= json_encode($monthlyDates) ?>,
+                data: <?= json_encode($monthlyCounts) ?>
+            },
+            yearly: {
+                labels: <?= json_encode($yearlyDates) ?>,
+                data: <?= json_encode($yearlyCounts) ?>
+            }
+        };
+        </script>
+
+</body>
+</html>
